@@ -273,7 +273,9 @@ type boardView struct {
 	Lanes []Lane
 	New   editView
 	Blank Subtask
-	forkBoard // fork: rows, the Freshservice rows, the kiosk
+
+	// Fork: rows, the Freshservice rows, the kiosk.
+	forkBoard
 }
 
 func (a *app) boardHandler(w http.ResponseWriter, r *http.Request) {
