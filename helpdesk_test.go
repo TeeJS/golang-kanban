@@ -9,13 +9,13 @@ import (
 	"testing"
 )
 
-func TestHelpdeskShowsPendingApprovalInPendingColumn(t *testing.T) {
+func TestHelpdeskGroupsFreshserviceStatuses(t *testing.T) {
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet || r.URL.Path != "/api/v2/tickets/filter" {
 			t.Errorf("unexpected Freshservice request: %s %s", r.Method, r.URL.Path)
 		}
 		query := r.URL.Query().Get("query")
-		want := `"(status:2 OR status:3 OR status:10 OR status:6 OR status:7 OR status:8) AND agent_id:33000703321 AND created_at:>'`
+		want := `"(status:2 OR status:9 OR status:3 OR status:10 OR status:6 OR status:7 OR status:8) AND agent_id:33000703321 AND created_at:>'`
 		if !strings.HasPrefix(query, want) {
 			t.Errorf("unexpected Freshservice filter: %s", query)
 		}
@@ -25,7 +25,8 @@ func TestHelpdeskShowsPendingApprovalInPendingColumn(t *testing.T) {
 			{"id":103,"status":6},
 			{"id":104,"status":2},
 			{"id":105,"status":7},
-			{"id":106,"status":8}
+			{"id":106,"status":8},
+			{"id":107,"status":9}
 		]}`)
 	}))
 	t.Cleanup(server.Close)
@@ -45,7 +46,7 @@ func TestHelpdeskShowsPendingApprovalInPendingColumn(t *testing.T) {
 	if response.Code != http.StatusOK {
 		t.Fatalf("helpdesk returned HTTP %d: %s", response.Code, response.Body.String())
 	}
-	const want = `Open: 104
+	const want = `Open: 104 107
 Pending: 101 102
 Pending Customer: 103
 Pending Vendor: 105

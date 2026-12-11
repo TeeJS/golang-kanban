@@ -1931,13 +1931,16 @@ func settingsHandler(w http.ResponseWriter, r *http.Request) {
 // Freshservice / Helpdesk handlers
 // ---------------------------------------------------------------------------
 
-const freshservicePendingApprovalStatus = 10
+const (
+	freshserviceWorkInProgressStatus  = 9
+	freshservicePendingApprovalStatus = 10
+)
 
 var helpdeskColumns = []struct {
 	Name      string
 	StatusIDs []int
 }{
-	{"Open", []int{2}},
+	{"Open", []int{2, freshserviceWorkInProgressStatus}},
 	{"Pending", []int{3, freshservicePendingApprovalStatus}},
 	{"Pending Customer", []int{6}},
 	{"Pending Vendor", []int{7}},
