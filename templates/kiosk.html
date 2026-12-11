@@ -616,11 +616,11 @@
       evt.detail.target.querySelectorAll('a[target="_blank"]').forEach(function(a) {
         a.removeAttribute('target');
       });
-      // Make the whole ticket card tappable — clicking anywhere navigates to the ticket.
+      // Make read-only ticket cards tappable across their full area.
       // The link inside still looks like a link (blue + underlined) as requested.
       evt.detail.target.querySelectorAll('a[href]').forEach(function(a) {
         var card = a.closest('div.rounded-lg');
-        if (!card) return;
+        if (!card || card.hasAttribute('data-helpdesk-ticket-id')) return;
         card.style.cursor = 'pointer';
         var href = a.href;
         card.addEventListener('click', function(e) {

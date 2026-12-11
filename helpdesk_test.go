@@ -58,4 +58,40 @@ On Hold: 106
 	if got := response.Body.String(); got != want {
 		t.Errorf("helpdesk columns = %q, want %q", got, want)
 	}
+
+	t.Setenv("ADMIN_USER", "helpdesk-admin")
+	tmpl = template.Must(template.New("").Funcs(template.FuncMap{
+		"isTicketOverdue": func(string) bool { return false },
+		"truncate":        func(value string, _ int) string { return value },
+	}).ParseFiles("templates/helpdesk_row.html"))
+	handler := authMiddleware(http.HandlerFunc(helpdeskFragmentHandler))
+	for _, test := range []struct {
+		name          string
+		passwordLogin bool
+	}{
+		{name: "older or kiosk session"},
+		{name: "fresh admin session", passwordLogin: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			cookie, err := createSessionCookie(1, "helpdesk-admin", test.passwordLogin)
+			if err != nil {
+				t.Fatal(err)
+			}
+			req := httptest.NewRequest(http.MethodGet, "/helpdesk/fragment", nil)
+			req.AddCookie(cookie)
+			response := httptest.NewRecorder()
+			handler.ServeHTTP(response, req)
+			if response.Code != http.StatusOK {
+				t.Fatalf("helpdesk returned HTTP %d: %s", response.Code, response.Body.String())
+			}
+			body := response.Body.String()
+			if strings.Contains(body, `href="/logout"`) == test.passwordLogin {
+				t.Error("expected the sign-in prompt only on the read-only session")
+			}
+			if strings.Contains(body, "cursor-move") != test.passwordLogin ||
+				strings.Contains(body, "data-helpdesk-ticket-id=") != test.passwordLogin {
+				t.Error("expected the move cursor and drag attributes only on the fresh admin session")
+			}
+		})
+	}
 }
