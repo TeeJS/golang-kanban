@@ -1,8 +1,8 @@
 package main
 
 import (
-	"fmt"
 	"html/template"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -19,7 +19,7 @@ func TestHelpdeskGroupsFreshserviceStatuses(t *testing.T) {
 		if !strings.HasPrefix(query, want) {
 			t.Errorf("unexpected Freshservice filter: %s", query)
 		}
-		fmt.Fprint(w, `{"tickets":[
+		const responseBody = `{"tickets":[
 			{"id":101,"status":3},
 			{"id":102,"status":10},
 			{"id":103,"status":6},
@@ -27,7 +27,10 @@ func TestHelpdeskGroupsFreshserviceStatuses(t *testing.T) {
 			{"id":105,"status":7},
 			{"id":106,"status":8},
 			{"id":107,"status":9}
-		]}`)
+		]}`
+		if _, err := io.WriteString(w, responseBody); err != nil {
+			t.Errorf("write mock Freshservice response: %v", err)
+		}
 	}))
 	t.Cleanup(server.Close)
 
