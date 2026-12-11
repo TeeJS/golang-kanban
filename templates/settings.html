@@ -1,0 +1,67 @@
+{{define "settings.html"}}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <title>Settings</title>
+  {{template "head"}}
+</head>
+<body>
+<div class="container narrow">
+  <header class="header">
+    <a href="/" class="icon-btn toggle back-to-board" title="All boards" aria-label="All boards"><i class="bi bi-arrow-left"></i></a>
+    <h1 class="board-title">Settings</h1>
+    {{template "user" .User}}
+    {{template "theme_toggle"}}
+  </header>
+
+  {{if .Freshservice}}
+  <h2 class="section-title">Freshservice rows</h2>
+  <ul class="board-list">
+    <li class="board-item">
+      <form method="post" action="/api/settings" class="inline-form grow">
+        <input type="hidden" name="next" value="/settings">
+        <label for="unassignedRefreshInterval" class="setting-label">Unassigned: refresh every (seconds, 15–900)</label>
+        <input type="number" id="unassignedRefreshInterval" name="unassigned_refresh_interval" min="15" max="900" required value="{{.UnassignedRefreshInterval}}">
+        <button type="submit" class="btn btn-primary">Save</button>
+      </form>
+    </li>
+    <li class="board-item">
+      <form method="post" action="/api/settings" class="inline-form grow">
+        <input type="hidden" name="next" value="/settings">
+        <label for="helpdeskRefreshInterval" class="setting-label">Helpdesk: refresh every (seconds, 15–900)</label>
+        <input type="number" id="helpdeskRefreshInterval" name="helpdesk_refresh_interval" min="15" max="900" required value="{{.HelpdeskRefreshInterval}}">
+        <button type="submit" class="btn btn-primary">Save</button>
+      </form>
+    </li>
+  </ul>
+  <p class="search-scope">A board that is already open picks up a new interval when it is reloaded.</p>
+  {{end}}
+
+  {{if .Account}}
+  <h2 class="section-title">API access</h2>
+  <ul class="board-list">
+    <li class="board-item">
+      <div class="board-item-main column">
+        <span class="board-meta">API key of {{.Account}}. Send it as the X-API-Key header; the MCP server takes it as KANBAN_API_KEY.</span>
+        <code id="apiKeyDisplay" class="api-key">{{.APIKey}}</code>
+      </div>
+      <button type="button" class="btn btn-danger" id="rotateKeyBtn"
+        data-question="Make a new API key? The current one stops working at once, so the MCP server needs the new one.">Rotate Key</button>
+    </li>
+  </ul>
+
+  <h2 class="section-title">Account</h2>
+  <ul class="board-list">
+    <li class="board-item">
+      <div class="board-item-main"><span class="board-link">{{.Account}}</span><span class="board-meta">signed in</span></div>
+      <a href="/logout" class="btn btn-secondary"><i class="bi bi-box-arrow-right"></i> Sign out</a>
+    </li>
+  </ul>
+  {{end}}
+
+  <p class="search-scope">Columns and rows are set per board: open a board and choose <i class="bi bi-layout-three-columns"></i> Columns and rows.</p>
+</div>
+<script src="{{asset "app.js"}}"></script>
+<script src="{{asset "fork.js"}}"></script>
+</body>
+</html>
+{{end}}

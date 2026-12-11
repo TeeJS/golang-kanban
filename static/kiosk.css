@@ -1,0 +1,64 @@
+/* Fork: the kiosk view (/?view=kiosk), made for a 1920x480 touch screen. */
+
+html:has(.kiosk), .kiosk { height: 100%; overflow: hidden; }
+.kiosk { display: flex; }
+
+.rail { flex: none; width: 140px; display: flex; flex-direction: column; gap: .5rem; padding: .5rem; background: var(--bg); }
+.rail-gap { flex: 1; }
+.rail-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: .5rem .25rem;
+  border: 0;
+  border-radius: .5rem;
+  background: var(--muted-btn);
+  color: var(--text);
+  font-size: .8rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+}
+.rail-btn:hover, .rail-btn:active { background: var(--muted-btn-hover); }
+.rail-btn.section-btn { flex: 1; min-height: 3.5rem; }
+.rail-btn.ctrl-btn { flex: none; padding: .6rem; }
+.rail-btn.ctrl-btn .bi { font-size: 1.125rem; }
+.rail-btn.active, .rail-btn.add-btn { background: var(--primary); color: #fff; }
+.rail-btn.add-btn:hover { background: var(--primary-hover); }
+
+.kiosk-main { flex: 1; min-width: 0; position: relative; overflow: hidden; }
+.kiosk-section { display: none; position: absolute; inset: 0; gap: .5rem; padding: .5rem; }
+.kiosk-section.active { display: flex; }
+
+/* The columns share the width; each scrolls its own cards. */
+.kiosk .kiosk-section .lane {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: .5rem;
+  box-shadow: none;
+  overflow: hidden;
+}
+.kiosk .lane-header { flex: none; padding-bottom: .25rem; margin-bottom: .5rem; }
+.kiosk .lane-title { font-size: .875rem; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kiosk .lane-cards { flex: 1; min-height: 0; max-height: none; gap: .5rem; padding-right: .25rem; }
+.kiosk .lane-cards:not(:has(.card))::before { padding: .5rem 0; }
+.kiosk .card { padding: .5rem .625rem; }
+.kiosk .card-title { font-size: .9375rem; margin-bottom: .25rem; }
+.kiosk .lane-header .icon-btn { padding: .375rem; }
+
+.kiosk .kiosk-section .kiosk-unassigned { flex: none; width: 320px; }
+.kiosk-pane { flex: 1; min-height: 0; overflow-y: auto; }
+/* The Freshservice rows are drawn without their own header, always open. */
+.kiosk-pane .row { background: none; box-shadow: none; margin: 0; }
+.kiosk-pane .row-header { display: none; }
+.kiosk-pane .row-body { display: block; padding: 0; }
+.kiosk-pane .fs-board { gap: .5rem; grid-auto-columns: minmax(10rem, 1fr); }
+.kiosk-pane .fs-board .lane { padding: .5rem; }
+.kiosk-pane .fs-ticket { cursor: pointer; }

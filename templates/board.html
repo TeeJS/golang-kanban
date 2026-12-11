@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <title>{{.Board.Name}}</title>
+  {{template "head"}}
+</head>
+<body>
+<div class="container wide">
+  <header class="header">
+    <a href="/" class="icon-btn toggle" title="All boards" aria-label="All boards"><i class="bi bi-grid"></i></a>
+    <h1 class="board-title">{{.Board.Name}}</h1>
+    {{template "user" .User}}
+    <a href="/search?board={{.Board.Slug}}" class="icon-btn toggle" title="Search" aria-label="Search"><i class="bi bi-search"></i></a>
+    <a href="/b/{{.Board.Slug}}/archive" class="icon-btn toggle" title="Archive" aria-label="Archive"><i class="bi bi-archive"></i></a>
+    <a href="/b/{{.Board.Slug}}/columns" class="icon-btn toggle" title="Columns and rows" aria-label="Columns and rows"><i class="bi bi-layout-three-columns"></i></a>
+    <a href="/settings" class="icon-btn toggle" title="Settings" aria-label="Settings"><i class="bi bi-gear"></i></a>
+    {{template "theme_toggle"}}
+  </header>
+
+  {{with .Lanes}}
+  <div class="add-row">
+    <button type="button" class="btn btn-primary btn-large" data-open-modal="addCardModal" data-lane="{{addLane .}}">
+      <i class="bi bi-plus"></i> Add New Card
+    </button>
+  </div>
+  {{end}}
+
+  {{/* On a phone the columns are tabs, one shown at a time. */}}
+  <nav class="lane-tabs" role="tablist">
+    {{range $i, $l := .Lanes}}
+    <button type="button" class="lane-tab{{if eq $i 0}} active{{end}}" role="tab" data-tab="{{$l.ID}}"
+      aria-selected="{{if eq $i 0}}true{{else}}false{{end}}">
+      {{$l.Name}} <span class="lane-count" data-count-for="{{$l.ID}}">{{len $l.Cards}}</span>
+    </button>
+    {{end}}
+  </nav>
+
+  {{/* Fork: the Freshservice rows, loaded and refreshed by htmx. */}}
+  {{if .Freshservice}}
+  <div id="unassigned-wrapper" class="fs-wrapper" hx-get="/unassigned/fragment"
+    hx-trigger="load, every {{.UnassignedRefreshInterval}}s, unassignedRefresh from:body" hx-swap="innerHTML"></div>
+  <div id="helpdesk-wrapper" class="fs-wrapper" hx-get="/helpdesk/fragment"
+    hx-trigger="load, every {{.HelpdeskRefreshInterval}}s, helpdeskRefresh from:body" hx-swap="innerHTML"></div>
+  {{end}}
+
+  {{if .Rows}}
+  {{/* Fork: a board with rows. Every row is the board's columns again, with
+       the cards of that row; rows start folded. */}}
+  <main class="rows" data-live="1">
+    {{$slug := .Board.Slug}}
+    {{range .Rows}}
+    <section class="row" data-row="{{.Category.ID}}">
+      <button type="button" class="row-header" data-toggle-row aria-expanded="false" aria-controls="row-{{.Category.ID}}">
+        <i class="bi bi-chevron-right row-chevron"></i>
+        <span class="row-title">{{.Category.Name}}</span>
+      </button>
+      <div class="row-body" id="row-{{.Category.ID}}" hidden>
+        <div class="board" data-order-url="/b/{{$slug}}/order">
+          {{range cells .Lanes .Category}}{{template "lane_section" .}}{{end}}
+        </div>
+      </div>
+    </section>
+    {{end}}
+  </main>
+  {{else}}
+  <main class="board" data-order-url="/b/{{.Board.Slug}}/order" data-live="1">
+    {{range cells .Lanes}}{{template "lane_section" .}}{{end}}
+  </main>
+  {{end}}
+</div>
+
+<dialog class="modal" id="addCardModal" aria-labelledby="addCardTitle">
+  <div class="modal-dialog">
+    <form id="addCardForm" class="modal-content" hx-post="/b/{{.Board.Slug}}/card" hx-swap="none" hx-disabled-elt="find button[type=submit]">
+      <div class="modal-header">
+        <h5 id="addCardTitle">Add New Card</h5>
+        <button type="button" class="icon-btn" data-close-modal title="Close" aria-label="Close"><i class="bi bi-x"></i></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" name="lane" value="">
+        {{template "row_field" .Categories}}
+        {{template "card_fields" .New}}
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
+        <button type="submit" class="btn btn-primary">Add Card</button>
+      </div>
+    </form>
+  </div>
+</dialog>
+
+<dialog class="modal" id="editCardModal" aria-label="Edit Card">
+  <div class="modal-dialog">
+    <div class="modal-content" id="editCardModalContent" tabindex="-1">
+      <!-- The edit form is loaded here by htmx. -->
+    </div>
+  </div>
+</dialog>
+
+<template id="subtask-row-template">{{template "subtask_row" .Blank}}</template>
+
+<script src="{{asset "vendor/htmx/htmx.min.js"}}"></script>
+<script src="{{asset "vendor/sortablejs/Sortable.min.js"}}"></script>
+<script src="{{asset "app.js"}}"></script>
+<script src="{{asset "fork.js"}}"></script>
+</body>
+</html>

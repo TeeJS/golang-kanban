@@ -1,0 +1,44 @@
+{{/* Parts this fork adds to upstream's pages. */}}
+
+{{/* lane_section is one column, on a board without rows or inside a row. It
+     gets a cellView: the column, the row it is in, and the id of its list. */}}
+{{define "lane_section"}}
+<section class="lane{{if .First}} active{{end}}" data-tab="{{.ID}}">
+  <div class="lane-header">
+    <h3 class="lane-title">{{with laneIcon .Slug}}<i class="bi {{.}}"></i> {{end}}{{.Name}} <span class="lane-count" data-count-for="{{.ID}}">{{len .Cards}}</span></h3>
+    {{if eq .Slug "todo"}}
+    <button type="button" class="icon-btn die-btn" title="Pick a random card" aria-label="Pick a random card"><i class="bi bi-dice-5-fill"></i></button>
+    {{end}}
+    {{if eq .Slug "done"}}
+    <button type="button" class="icon-btn danger clear-done-btn" title="Clear Done: delete every card in it" aria-label="Clear Done"
+      data-question="{{if .Category.ID}}Delete all cards in {{.Name}} for the row {{.Category.Name}}?{{else}}Delete all cards in {{.Name}}?{{end}} This cannot be undone."><i class="bi bi-trash"></i></button>
+    {{end}}
+    <button type="button" class="icon-btn edit" data-open-modal="addCardModal" data-lane="{{.ID}}"{{if .Category.ID}} data-category="{{.Category.ID}}"{{end}} title="Add a card to {{.Name}}" aria-label="Add a card to {{.Name}}">
+      <i class="bi bi-plus-lg"></i>
+    </button>
+  </div>
+  <div id="{{.DomID}}" class="lane-cards" data-lane="{{.ID}}"{{if .Category.ID}} data-group="row-{{.Category.ID}}"{{end}}>
+    {{range .Cards}}{{template "card_fragment.html" .}}{{end}}
+  </div>
+</section>
+{{end}}
+
+{{/* row_field is the row picker of the add form; a board without rows has none. */}}
+{{define "row_field"}}
+{{if .}}
+<label class="field">
+  <span>Row</span>
+  <select name="category">
+    {{range .}}<option value="{{.ID}}">{{.Name}}</option>{{end}}
+  </select>
+</label>
+{{end}}
+{{end}}
+
+{{/* fs_row_header is the bar of a Freshservice row; it folds like a board row. */}}
+{{define "fs_row_header"}}
+<button type="button" class="row-header" data-toggle-row="{{.}}" aria-expanded="false" aria-controls="row-{{.}}">
+  <i class="bi bi-chevron-right row-chevron"></i>
+  <span class="row-title">{{.}}</span>
+</button>
+{{end}}

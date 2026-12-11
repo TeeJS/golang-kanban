@@ -1,11 +1,22 @@
-FROM golang:1.25-alpine
-
-WORKDIR /app
-
+# Build a static, CGO-free binary and ship it alone in a distroless image:
+# no shell, no package manager, runs as a non-root user. Templates and
+# front-end files are embedded in the binary.
+# Fork: the base images follow their moving tags, never a fixed version.
+FROM --platform=$BUILDPLATFORM golang:alpine AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
 COPY . .
+ARG TARGETOS TARGETARCH
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
+    go build -trimpath -ldflags="-s -w" -o /kanban .
+# Distroless has no shell to create it with, so /data is made here.
+RUN mkdir /data
 
-RUN go mod tidy && go build -o kanban
-
+FROM gcr.io/distroless/static:nonroot
+COPY --from=build /kanban /kanban
+# With STORAGE=sqlite the database file lives here; mount a volume on it.
+COPY --from=build --chown=nonroot:nonroot /data /data
+ENV SQLITE_PATH=/data/kanban.db
 EXPOSE 17808
-
-CMD ["./kanban"]
+ENTRYPOINT ["/kanban"]

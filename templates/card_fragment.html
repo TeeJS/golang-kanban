@@ -1,93 +1,77 @@
 {{define "card_fragment.html"}}
-<div class="bg-white dark:bg-gray-700 rounded-lg px-2 pt-2 pb-1 shadow-md border {{if isOverdue .DueOn}}border-red-500{{else}}border-gray-200 dark:border-gray-600{{end}} cursor-move hover:shadow-lg transition-all duration-200 transform hover:scale-[1.02]" id="card-{{.ID}}" data-id="{{.ID}}">
-
-  <!-- Header: title + minimize/maximize button (cards with a description or subtasks) -->
-  <div class="flex items-start justify-between gap-2 mb-2">
-    <h5 class="text-sm font-semibold text-gray-900 dark:text-white flex-1 leading-tight">{{.Title}}</h5>
-
-    {{if or .Description (hasSubtasks .Subtasks)}}
-    <button
-      type="button"
-      class="p-1 text-gray-400 hover:text-gray-700 dark:text-gray-300 dark:hover:text-white rounded transition-colors duration-200 shrink-0"
-      aria-label="Toggle card"
-      title="Minimize / Maximize"
-      onclick="(function(btn){
-        const card = btn.closest('[data-id]');
-        if (!card) return;
-        const body = card.querySelector('.card-body');
-        const icon = btn.querySelector('i');
-        if (!body || !icon) return;
-        body.classList.toggle('hidden');
-        if (body.classList.contains('hidden')) {
-          icon.classList.remove('bi-dash-square');
-          icon.classList.add('bi-plus-square');
-        } else {
-          icon.classList.remove('bi-plus-square');
-          icon.classList.add('bi-dash-square');
-        }
-      })(this)"
-    >
-      <i class="bi bi-dash-square text-sm"></i>
+{{/* Fork: a card with a description or subtasks folds (it starts folded, see
+     app.css), an overdue card has a red border, and the bar at the bottom
+     says whether its subtasks are all done. */}}
+{{$due := due .Due}}
+<div class="card{{if hasBody .}} collapsible{{end}}{{if $due}}{{if eq $due.State "overdue"}} overdue{{end}}{{end}}" id="card-{{.ID}}" data-id="{{.ID}}">
+  <div class="card-head">
+    <h5 class="card-title">{{.Title}}</h5>
+    {{if hasBody .}}
+    <button type="button" class="icon-btn card-toggle" title="Minimize / Maximize" aria-label="Toggle card">
+      <i class="bi bi-plus-square when-folded"></i><i class="bi bi-dash-square when-open"></i>
     </button>
     {{end}}
   </div>
-
-  <!-- Card body: description + subtasks (hidden when minimized) -->
   <div class="card-body">
-    {{if .Description}}
-      <p class="text-gray-600 dark:text-gray-300 text-sm mb-3 whitespace-pre-wrap break-words">{{.Description}}</p>
+  {{if .Description}}
+    <p class="card-desc">{{linkify .Description}}</p>
+  {{end}}
+  {{with .SubtaskList}}
+    {{/* Each line is a form that asks for the state the click wants, with
+         the text it was clicked on, so a repeated or stale click cannot tick
+         the wrong line or undo itself. */}}
+    <ul class="subtasks">
+      {{range $i, $s := .}}
+        <li>
+          <form hx-post="/card/{{$.ID}}/subtask" hx-target="#card-{{$.ID}}" hx-swap="outerHTML" hx-disabled-elt="find button">
+            <input type="hidden" name="index" value="{{$i}}">
+            <input type="hidden" name="text" value="{{$s.Text}}">
+            <input type="hidden" name="done" value="{{if $s.Done}}0{{else}}1{{end}}">
+            <button type="submit" class="subtask{{if $s.Done}} done{{end}}" title="{{if $s.Done}}Mark as not done{{else}}Mark as done{{end}}">
+              <i class="bi bi-check-square{{if $s.Done}}-fill{{end}}"></i>
+              <span>{{$s.Text}}</span>
+            </button>
+          </form>
+        </li>
+      {{end}}
+    </ul>
+  {{end}}
+  </div>
+  {{if or $due (and assigning .Assignee)}}
+  <div class="card-meta">
+    {{with $due}}
+      <span class="due due-{{.State}}" title="Due {{.Date}}"><i class="bi bi-calendar-event"></i> {{.Label}}</span>
     {{end}}
-
-    {{if hasSubtasks .Subtasks}}
-      <ul class="space-y-1 mb-3">
-        {{range $i, $subtask := parseSubtasks .Subtasks}}
-          <li class="flex items-center text-sm cursor-pointer no-drag"
-            hx-post="/card/{{$.ID}}/subtask/{{$i}}"
-            hx-target="#card-{{$.ID}}"
-            hx-swap="outerHTML">
-            {{if $subtask.Completed}}
-              <i class="bi bi-check-square-fill text-green-500 mr-2"></i>
-              <span class="line-through text-gray-500">{{$subtask.Text}}</span>
-            {{else}}
-              <i class="bi bi-square text-gray-400 mr-2"></i>
-              <span class="text-gray-700 dark:text-gray-300">{{$subtask.Text}}</span>
-            {{end}}
-          </li>
-        {{end}}
-      </ul>
+    {{if and assigning .Assignee}}
+      <span class="assignee" title="Assigned to {{.Assignee}}">
+        <span class="avatar">{{initials .Assignee}}</span><span>{{localpart .Assignee}}</span>
+      </span>
     {{end}}
   </div>
-
-  <!-- Bottom bar: always visible -->
-  <div class="flex justify-between items-center pt-1 border-t border-gray-100 dark:border-gray-600">
-    <button class="p-1 text-blue-600 hover:text-blue-800 hover:bg-blue-50 dark:hover:bg-blue-900 rounded-lg transition-colors duration-200"
+  {{end}}
+  <div class="card-actions">
+    <button type="button" class="icon-btn edit"
       hx-get="/card/{{.ID}}/edit"
       hx-target="#editCardModalContent"
       hx-swap="innerHTML"
-      title="Edit">
-      <i class="bi bi-pencil text-sm"></i>
+      title="Edit" aria-label="Edit">
+      <i class="bi bi-pencil"></i>
     </button>
-
-    <div class="flex items-center justify-center min-w-[1.5rem]">
-      {{if hasSubtasks .Subtasks}}
-        {{if allSubtasksComplete .Subtasks}}
-          <i class="bi bi-check-square-fill text-green-500 text-base" title="All subtasks complete" aria-label="All subtasks complete"></i>
-        {{else}}
-          <i class="bi bi-square text-gray-400 dark:text-gray-300 text-base" title="Subtasks incomplete" aria-label="Subtasks incomplete"></i>
-        {{end}}
-      {{else}}
-        <span class="w-4"></span>
-      {{end}}
-    </div>
-
-    <button class="p-1 text-red-600 hover:text-red-800 hover:bg-red-50 dark:hover:bg-red-900 rounded-lg transition-colors duration-200"
-      hx-post="/card/{{.ID}}/delete"
-      hx-target="#card-{{.ID}}"
-      hx-swap="delete"
-      title="Delete">
-      <i class="bi bi-trash text-sm"></i>
+    {{/* Phone only: move to the column on either side, which is another tab. */}}
+    <button type="button" class="icon-btn edit move-btn move-left" data-move="-1" title="Move to the column on the left" aria-label="Move to the column on the left">
+      <i class="bi bi-arrow-left"></i>
+    </button>
+    <button type="button" class="icon-btn edit move-btn move-right" data-move="1" title="Move to the column on the right" aria-label="Move to the column on the right">
+      <i class="bi bi-arrow-right"></i>
+    </button>
+    {{with subtaskState .}}
+      {{if eq . "done"}}<i class="bi bi-check-square-fill subtask-state done" title="All subtasks complete" aria-label="All subtasks complete"></i>
+      {{else}}<i class="bi bi-square subtask-state" title="Subtasks incomplete" aria-label="Subtasks incomplete"></i>{{end}}
+    {{end}}
+    {{/* Archive, not delete: it can be undone, so it does not ask. */}}
+    <button type="button" class="icon-btn archive-btn" title="Archive" aria-label="Archive">
+      <i class="bi bi-archive"></i>
     </button>
   </div>
-
 </div>
 {{end}}
