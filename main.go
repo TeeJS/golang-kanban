@@ -2033,14 +2033,17 @@ func helpdeskFragmentHandler(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	canMove := canMoveHelpdeskTickets(r)
 	data := struct {
-		Columns []HelpdeskColumn
-		Domain  string
-		CanMove bool
+		Columns     []HelpdeskColumn
+		Domain      string
+		CanMove     bool
+		NeedsSignIn bool
 	}{
-		Columns: cols,
-		Domain:  fsDomain,
-		CanMove: canMoveHelpdeskTickets(r),
+		Columns:     cols,
+		Domain:      fsDomain,
+		CanMove:     canMove,
+		NeedsSignIn: !canMove && fsAPIKey != "" && fsDomain != "",
 	}
 
 	if err := tmpl.ExecuteTemplate(w, "helpdesk_row.html", data); err != nil {
