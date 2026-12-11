@@ -1940,8 +1940,8 @@ var helpdeskColumns = []struct {
 	Name      string
 	StatusIDs []int
 }{
-	{"Open", []int{2, freshserviceWorkInProgressStatus}},
-	{"Pending", []int{3, freshservicePendingApprovalStatus}},
+	{"Open", []int{2, freshserviceWorkInProgressStatus, 3}},
+	{"Pending Approval", []int{freshservicePendingApprovalStatus}},
 	{"Pending Customer", []int{6}},
 	{"Pending Vendor", []int{7}},
 	{"On Hold", []int{8}},

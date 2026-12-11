@@ -46,8 +46,8 @@ func TestHelpdeskGroupsFreshserviceStatuses(t *testing.T) {
 	if response.Code != http.StatusOK {
 		t.Fatalf("helpdesk returned HTTP %d: %s", response.Code, response.Body.String())
 	}
-	const want = `Open: 104 107
-Pending: 101 102
+	const want = `Open: 101 104 107
+Pending Approval: 102
 Pending Customer: 103
 Pending Vendor: 105
 On Hold: 106
