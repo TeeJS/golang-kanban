@@ -99,11 +99,14 @@
   </div>
 
   <div id="helpdesk-wrapper"
+       data-helpdesk-wrapper
        class="max-w-7xl mx-auto space-y-4 mt-4"
        hx-get="/helpdesk/fragment"
        hx-trigger="load, every {{.HelpdeskRefreshInterval}}s, helpdeskRefresh from:body"
+       hx-sync="this:replace"
        hx-swap="innerHTML">
   </div>
+  <div class="max-w-7xl mx-auto mt-1">{{template "helpdesk_move_feedback" .}}</div>
 
   {{template "board_fragment.html" .}}
 
@@ -949,6 +952,7 @@
     }
   });
 </script>
+{{template "helpdesk_move_script" .}}
 </body>
 </html>
 {{end}}

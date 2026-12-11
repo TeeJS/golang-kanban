@@ -124,10 +124,13 @@
           <h3 class="text-sm font-bold text-gray-100">Helpdesk</h3>
         </div>
         <div id="helpdesk-kiosk-pane" class="flex-1 overflow-y-auto p-2"
+             data-helpdesk-wrapper
              hx-get="/helpdesk/fragment"
              hx-trigger="load, every {{.HelpdeskRefreshInterval}}s, helpdeskRefresh from:body"
+             hx-sync="this:replace"
              hx-swap="innerHTML">
         </div>
+        {{template "helpdesk_move_feedback" .}}
       </div>
     </div>
 
@@ -677,6 +680,7 @@
     }
   });
 </script>
+{{template "helpdesk_move_script" .}}
 </body>
 </html>
 {{end}}
