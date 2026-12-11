@@ -17,6 +17,7 @@ import (
 	"net/url"
 	"os"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -1930,14 +1931,38 @@ func settingsHandler(w http.ResponseWriter, r *http.Request) {
 // Freshservice / Helpdesk handlers
 // ---------------------------------------------------------------------------
 
+const (
+	freshserviceWorkInProgressStatus  = 9
+	freshservicePendingApprovalStatus = 10
+)
+
+var helpdeskColumns = []struct {
+	Name      string
+	StatusIDs []int
+}{
+	{"Open", []int{2, freshserviceWorkInProgressStatus, 3}},
+	{"Pending Approval", []int{freshservicePendingApprovalStatus}},
+	{"Pending Customer", []int{6}},
+	{"Pending Vendor", []int{7}},
+	{"On Hold", []int{8}},
+}
+
 func fetchFreshserviceTickets() ([]FreshserviceTicket, error) {
 	if fsAPIKey == "" || fsDomain == "" {
 		return nil, fmt.Errorf("freshservice not configured")
 	}
 
+	var statusFilters []string
+	for _, column := range helpdeskColumns {
+		for _, statusID := range column.StatusIDs {
+			statusFilters = append(statusFilters, "status:"+strconv.Itoa(statusID))
+		}
+	}
+
 	sixMonthsAgo := time.Now().AddDate(0, -6, 0).Format("2006-01-02")
 	query := fmt.Sprintf(
-		`(status:2 OR status:3 OR status:6 OR status:7 OR status:8) AND agent_id:33000703321 AND created_at:>'%s'`,
+		`(%s) AND agent_id:33000703321 AND created_at:>'%s'`,
+		strings.Join(statusFilters, " OR "),
 		sixMonthsAgo,
 	)
 
@@ -1989,23 +2014,12 @@ func helpdeskFragmentHandler(w http.ResponseWriter, r *http.Request) {
 		tickets = []FreshserviceTicket{}
 	}
 
-	statusCols := []struct {
-		Name     string
-		StatusID int
-	}{
-		{"Open", 2},
-		{"Pending", 3},
-		{"Pending Customer", 6},
-		{"Pending Vendor", 7},
-		{"On Hold", 8},
-	}
-
-	cols := make([]HelpdeskColumn, len(statusCols))
-	for i, sc := range statusCols {
-		cols[i] = HelpdeskColumn{Name: sc.Name}
-		for _, t := range tickets {
-			if t.Status == sc.StatusID {
-				cols[i].Tickets = append(cols[i].Tickets, t)
+	cols := make([]HelpdeskColumn, len(helpdeskColumns))
+	for i, column := range helpdeskColumns {
+		cols[i] = HelpdeskColumn{Name: column.Name}
+		for _, ticket := range tickets {
+			if slices.Contains(column.StatusIDs, ticket.Status) {
+				cols[i].Tickets = append(cols[i].Tickets, ticket)
 			}
 		}
 	}
