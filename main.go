@@ -112,9 +112,10 @@ type User struct {
 }
 
 type SessionData struct {
-	UserID   int    `json:"u"`
-	Username string `json:"n"`
-	Expires  int64  `json:"e"`
+	UserID                int    `json:"u"`
+	Username              string `json:"n"`
+	Expires               int64  `json:"e"`
+	PasswordAuthenticated bool   `json:"p,omitempty"`
 }
 
 type TicketTask struct {
@@ -138,8 +139,9 @@ type UnassignedCard struct {
 }
 
 type HelpdeskColumn struct {
-	Name    string
-	Tickets []FreshserviceTicket
+	Name       string
+	DropStatus int
+	Tickets    []FreshserviceTicket
 }
 
 type OrderUpdatePayload struct {
@@ -329,6 +331,7 @@ func main() {
 	http.HandleFunc("/api/settings", settingsHandler)
 	http.HandleFunc("/api/rotate-key", rotateApiKeyHandler)
 	http.HandleFunc("/helpdesk/fragment", helpdeskFragmentHandler)
+	http.Handle("/helpdesk/status", http.NewCrossOriginProtection().Handler(http.HandlerFunc(helpdeskStatusHandler)))
 	http.HandleFunc("/unassigned/fragment", unassignedFragmentHandler)
 	http.HandleFunc("/events", sseHandler)
 
@@ -699,7 +702,7 @@ func indexHandler(w http.ResponseWriter, r *http.Request) {
 		// are authenticated without needing the header on every call.
 		if r.Header.Get("X-API-Key") != "" {
 			if session, ok := r.Context().Value(contextKeyUser).(*SessionData); ok && session != nil {
-				if cookie, err := createSessionCookie(session.UserID, session.Username); err == nil {
+				if cookie, err := createSessionCookie(session.UserID, session.Username, false); err == nil {
 					http.SetCookie(w, cookie)
 				}
 			}
@@ -1932,10 +1935,12 @@ func settingsHandler(w http.ResponseWriter, r *http.Request) {
 // ---------------------------------------------------------------------------
 
 const (
+	helpdeskAgentID                   = 33000703321
 	freshserviceWorkInProgressStatus  = 9
 	freshservicePendingApprovalStatus = 10
 )
 
+// The first status in each column is the status written when a ticket is dropped there.
 var helpdeskColumns = []struct {
 	Name      string
 	StatusIDs []int
@@ -1945,6 +1950,10 @@ var helpdeskColumns = []struct {
 	{"Pending Customer", []int{6}},
 	{"Pending Vendor", []int{7}},
 	{"On Hold", []int{8}},
+}
+
+func helpdeskCutoff() time.Time {
+	return time.Now().UTC().AddDate(0, -6, 0).Truncate(24 * time.Hour)
 }
 
 func fetchFreshserviceTickets() ([]FreshserviceTicket, error) {
@@ -1959,11 +1968,11 @@ func fetchFreshserviceTickets() ([]FreshserviceTicket, error) {
 		}
 	}
 
-	sixMonthsAgo := time.Now().AddDate(0, -6, 0).Format("2006-01-02")
 	query := fmt.Sprintf(
-		`(%s) AND agent_id:33000703321 AND created_at:>'%s'`,
+		`(%s) AND agent_id:%d AND created_at:>'%s'`,
 		strings.Join(statusFilters, " OR "),
-		sixMonthsAgo,
+		helpdeskAgentID,
+		helpdeskCutoff().Format("2006-01-02"),
 	)
 
 	params := url.Values{}
@@ -2016,7 +2025,7 @@ func helpdeskFragmentHandler(w http.ResponseWriter, r *http.Request) {
 
 	cols := make([]HelpdeskColumn, len(helpdeskColumns))
 	for i, column := range helpdeskColumns {
-		cols[i] = HelpdeskColumn{Name: column.Name}
+		cols[i] = HelpdeskColumn{Name: column.Name, DropStatus: column.StatusIDs[0]}
 		for _, ticket := range tickets {
 			if slices.Contains(column.StatusIDs, ticket.Status) {
 				cols[i].Tickets = append(cols[i].Tickets, ticket)
@@ -2027,9 +2036,11 @@ func helpdeskFragmentHandler(w http.ResponseWriter, r *http.Request) {
 	data := struct {
 		Columns []HelpdeskColumn
 		Domain  string
+		CanMove bool
 	}{
 		Columns: cols,
 		Domain:  fsDomain,
+		CanMove: canMoveHelpdeskTickets(r),
 	}
 
 	if err := tmpl.ExecuteTemplate(w, "helpdesk_row.html", data); err != nil {
@@ -2503,11 +2514,12 @@ func signSession(payload string) string {
 	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 }
 
-func createSessionCookie(userID int, username string) (*http.Cookie, error) {
+func createSessionCookie(userID int, username string, passwordAuthenticated bool) (*http.Cookie, error) {
 	data := SessionData{
-		UserID:   userID,
-		Username: username,
-		Expires:  time.Now().Add(24 * time.Hour).Unix(),
+		UserID:                userID,
+		Username:              username,
+		Expires:               time.Now().Add(24 * time.Hour).Unix(),
+		PasswordAuthenticated: passwordAuthenticated,
 	}
 	jsonBytes, err := json.Marshal(data)
 	if err != nil {
@@ -2625,7 +2637,7 @@ func loginHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	cookie, err := createSessionCookie(user.ID, user.Username)
+	cookie, err := createSessionCookie(user.ID, user.Username, true)
 	if err != nil {
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return

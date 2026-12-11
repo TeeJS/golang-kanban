@@ -1,0 +1,97 @@
+{{define "helpdesk_move_feedback"}}
+<p data-helpdesk-move-feedback class="px-2 text-sm text-gray-700 dark:text-gray-200" role="status" hidden></p>
+{{end}}
+
+{{define "helpdesk_move_script"}}
+<script>
+  (() => {
+    const wrapper = document.querySelector('[data-helpdesk-wrapper]');
+    const notice = document.querySelector('[data-helpdesk-move-feedback]');
+    const cardSelector = '[data-helpdesk-ticket-id]';
+    const dropSelector = '[data-helpdesk-drop-status]';
+    if (!wrapper || !notice || typeof Sortable === 'undefined') return;
+
+    let dragging = false;
+    let saving = false;
+
+    function setNotice(message) {
+      notice.textContent = message;
+      notice.hidden = !message;
+    }
+
+    function initDrag() {
+      wrapper.querySelectorAll(dropSelector).forEach((column) => {
+        if (Sortable.get(column)) return;
+        Sortable.create(column, {
+          group: 'helpdesk-tickets',
+          sort: false,
+          animation: 150,
+          draggable: cardSelector,
+          filter: 'a',
+          preventOnFilter: false,
+          onStart: () => { dragging = true; },
+          onEnd: moveTicket,
+        });
+      });
+    }
+
+    async function moveTicket(event) {
+      dragging = false;
+      if (event.from === event.to) return;
+      const card = event.item;
+      const nextCard = event.from.querySelectorAll(cardSelector)[event.oldDraggableIndex] || null;
+      event.from.insertBefore(card, nextCard);
+      if (saving) return;
+
+      const ticketID = Number(card.dataset.helpdeskTicketId);
+      const columns = Array.from(wrapper.querySelectorAll(dropSelector), (column) => Sortable.get(column));
+      saving = true;
+      columns.forEach((sortable) => sortable.option('disabled', true));
+      setNotice(`Saving ticket #${ticketID}…`);
+      let refresh = false;
+      try {
+        const response = await fetch('/helpdesk/status', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          redirect: 'manual',
+          body: JSON.stringify({
+            ticket_id: ticketID,
+            from_status: Number(card.dataset.helpdeskTicketStatus),
+            to_status: Number(event.to.dataset.helpdeskDropStatus),
+          }),
+        });
+        if (response.status === 204) {
+          setNotice(`Updated status for ticket #${ticketID}.`);
+          refresh = true;
+        } else if (response.type === 'opaqueredirect' || response.status === 401) {
+          setNotice('Your session expired. Sign in again to move Helpdesk tickets.');
+        } else {
+          const detail = response.headers.get('Content-Type')?.startsWith('text/plain') ? (await response.text()).trim() : '';
+          setNotice(detail || `Could not update ticket #${ticketID}.`);
+          refresh = response.status === 409 || response.status === 502;
+        }
+      } catch {
+        setNotice(`Could not confirm the status of ticket #${ticketID}.`);
+        refresh = true;
+      } finally {
+        saving = false;
+        columns.forEach((sortable) => sortable.option('disabled', false));
+        if (refresh) htmx.trigger(document.body, 'helpdeskRefresh');
+      }
+    }
+
+    wrapper.addEventListener('htmx:beforeRequest', (event) => {
+      if (dragging || saving) event.preventDefault();
+    });
+    wrapper.addEventListener('htmx:beforeSwap', (event) => {
+      if (dragging || saving) event.detail.shouldSwap = false;
+    });
+    wrapper.addEventListener('htmx:beforeCleanupElement', (event) => {
+      const element = event.detail.elt;
+      if (element instanceof Element && element.matches(dropSelector)) Sortable.get(element)?.destroy();
+    });
+    wrapper.addEventListener('htmx:afterSettle', initDrag);
+    initDrag();
+  })();
+</script>
+{{end}}
