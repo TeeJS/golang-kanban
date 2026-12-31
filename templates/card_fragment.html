@@ -3,7 +3,7 @@
 
   <!-- Header: title + minimize/maximize button (cards with a description or subtasks) -->
   <div class="flex items-start justify-between gap-2 mb-2">
-    <h5 class="text-sm font-semibold text-gray-900 dark:text-white flex-1 leading-tight">{{.Title}}</h5>
+    <h5 class="card-title text-sm font-semibold text-gray-900 dark:text-white flex-1 leading-tight">{{.Title}}</h5>
 
     {{if or .Description (hasSubtasks .Subtasks)}}
     <button
@@ -35,13 +35,14 @@
   <!-- Card body: description + subtasks (hidden when minimized) -->
   <div class="card-body">
     {{if .Description}}
-      <p class="text-gray-600 dark:text-gray-300 text-sm mb-3 whitespace-pre-wrap break-words">{{.Description}}</p>
+      <p class="card-desc text-gray-600 dark:text-gray-300 text-sm mb-3 whitespace-pre-wrap break-words">{{.Description}}</p>
     {{end}}
 
     {{if hasSubtasks .Subtasks}}
       <ul class="space-y-1 mb-3">
         {{range $i, $subtask := parseSubtasks .Subtasks}}
-          <li class="flex items-center text-sm cursor-pointer no-drag"
+          <li class="card-subtask flex items-center text-sm cursor-pointer no-drag"
+            {{if $subtask.Completed}}data-done{{end}}
             hx-post="/card/{{$.ID}}/subtask/{{$i}}"
             hx-target="#card-{{$.ID}}"
             hx-swap="outerHTML">
@@ -60,13 +61,76 @@
 
   <!-- Bottom bar: always visible -->
   <div class="flex justify-between items-center pt-1 border-t border-gray-100 dark:border-gray-600">
-    <button class="p-1 text-blue-600 hover:text-blue-800 hover:bg-blue-50 dark:hover:bg-blue-900 rounded-lg transition-colors duration-200"
-      hx-get="/card/{{.ID}}/edit"
-      hx-target="#editCardModalContent"
-      hx-swap="innerHTML"
-      title="Edit">
-      <i class="bi bi-pencil text-sm"></i>
-    </button>
+    <div class="flex items-center gap-1">
+      <button class="p-1 text-blue-600 hover:text-blue-800 hover:bg-blue-50 dark:hover:bg-blue-900 rounded-lg transition-colors duration-200"
+        hx-get="/card/{{.ID}}/edit"
+        hx-target="#editCardModalContent"
+        hx-swap="innerHTML"
+        title="Edit">
+        <i class="bi bi-pencil text-sm"></i>
+      </button>
+
+      <!-- Copy title, description and subtasks as plain text -->
+      <button
+        type="button"
+        class="p-1 text-gray-400 hover:text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:text-white dark:hover:bg-gray-600 rounded-lg transition-colors duration-200"
+        aria-label="Copy card"
+        title="Copy"
+        onclick="(function(btn){
+          var card = btn.closest('[data-id]');
+          var icon = btn.querySelector('i');
+          if (!card || !icon) return;
+
+          var lines = [];
+          var title = card.querySelector('.card-title');
+          if (title) lines.push(title.textContent.trim());
+          var desc = card.querySelector('.card-desc');
+          if (desc) { lines.push(''); lines.push(desc.textContent.trim()); }
+          var subs = card.querySelectorAll('.card-subtask');
+          if (subs.length) lines.push('');
+          subs.forEach(function(li){
+            lines.push((li.hasAttribute('data-done') ? '[x] ' : '[ ] ') + li.textContent.trim());
+          });
+          var text = lines.join('\n');
+
+          function show(ok){
+            icon.className = ok ? 'bi bi-check-lg text-sm text-green-500' : 'bi bi-x-lg text-sm text-red-500';
+            btn.title = ok ? 'Copied' : 'Copy failed';
+            setTimeout(function(){
+              icon.className = 'bi bi-clipboard text-sm';
+              btn.title = 'Copy';
+            }, 1200);
+          }
+
+          // Used when the Clipboard API is missing (plain HTTP) or refuses.
+          function fallback(){
+            var ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            var ok = false;
+            try { ok = document.execCommand('copy'); } catch (e) {}
+            document.body.removeChild(ta);
+            return ok;
+          }
+
+          if (window.isSecureContext) {
+            if (navigator.clipboard) {
+              navigator.clipboard.writeText(text).then(
+                function(){ show(true); },
+                function(){ show(fallback()); }
+              );
+              return;
+            }
+          }
+          show(fallback());
+        })(this)"
+      >
+        <i class="bi bi-clipboard text-sm"></i>
+      </button>
+    </div>
 
     <div class="flex items-center justify-center min-w-[1.5rem]">
       {{if hasSubtasks .Subtasks}}
