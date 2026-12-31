@@ -16,6 +16,7 @@ It’s designed to be simple to deploy and maintain without the extra bloat of m
 - Minimalistic Design: A straightforward Kanban board to manage your tasks.
 - Dynamic Interactivity: Partial page updates using HTMX for a smooth user experience.
 - Drag-and-Drop: Rearrange cards effortlessly using SortableJS.
+- Copy Card: A copy button on each card puts its title, description and subtasks on the clipboard as plain text.
 
 ### How it looks
 ![Screenshot](assets/Screenshot_v1.0.0.png "Screenshot")
